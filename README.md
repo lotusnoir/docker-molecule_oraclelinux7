@@ -1,5 +1,5 @@
 
-# Docker Image with oraclelinux7 base image 
+# Docker Image with oraclelinux7 base image
 
 This repo was created in order to test ansible roles with molecule.
 
