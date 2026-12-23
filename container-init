@@ -1,0 +1,25 @@
+#!/bin/bash
+# systemd 219 (Oracle Linux 7) only knows cgroup v1. On a cgroup v2 host, which is the case of every recent
+# distribution, it gets its own v1 hierarchy to follow its services. It holds no resource controller
+set -euo pipefail
+
+if [ "$(stat -f -c %T /sys/fs/cgroup)" != tmpfs ]; then
+  # Hides the cgroups of the host, given by "--volume=/sys/fs/cgroup"
+  mount -t tmpfs -o mode=755 tmpfs /sys/fs/cgroup
+  mkdir /sys/fs/cgroup/systemd
+  mount -t cgroup -o none,name=systemd,xattr cgroup /sys/fs/cgroup/systemd
+
+  # Without this list, systemd takes the resource controllers away from the host
+  : > /etc/no-cgroups
+  mount --bind /etc/no-cgroups /proc/cgroups
+
+  # All the containers of the host share this hierarchy: one folder each.
+  # The folders of the finished containers are removed, rmdir refuses the ones in use
+  root=/sys/fs/cgroup/systemd/containers
+  mkdir -p "$root"
+  find "$root" -mindepth 1 -depth -type d -exec rmdir {} \; 2> /dev/null || true
+  mkdir -p "$root/$(hostname)"
+  echo $$ > "$root/$(hostname)/cgroup.procs"
+fi
+
+exec /usr/lib/systemd/systemd "$@"
